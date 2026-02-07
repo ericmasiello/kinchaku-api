@@ -21,7 +21,66 @@ const __dirname = path.dirname(__filename);
 app.set('trust proxy', 1);
 
 // Security + essentials
-app.use(helmet());
+app.use(
+  helmet({
+    // Content Security Policy - prevent XSS in auth popup
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'"],
+        styleSrc: ["'self'", "'unsafe-inline'"], // For inline styles in auth popup
+        imgSrc: ["'self'", 'data:'],
+        connectSrc: ["'self'"],
+        frameSrc: ["'none'"],
+        objectSrc: ["'none'"],
+        baseUri: ["'self'"],
+        formAction: ["'self'"],
+      },
+    },
+
+    // Strict Transport Security - force HTTPS
+    hsts: {
+      maxAge: 31536000, // 1 year
+      includeSubDomains: true,
+      preload: true,
+    },
+
+    // Prevent clickjacking
+    frameguard: {
+      action: 'deny',
+    },
+
+    // Prevent MIME sniffing
+    noSniff: true,
+
+    // Disable X-Powered-By
+    hidePoweredBy: true,
+
+    // Referrer Policy
+    referrerPolicy: {
+      policy: 'strict-origin-when-cross-origin',
+    },
+  })
+);
+
+// Add custom security headers
+app.use((req, res, next) => {
+  // Prevent browsers from caching sensitive responses
+  if (req.path.startsWith('/api/')) {
+    res.setHeader(
+      'Cache-Control',
+      'no-store, no-cache, must-revalidate, private'
+    );
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+
+  // API-specific headers
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'DENY');
+
+  next();
+});
 
 // CORS configuration for web and native applications
 const corsOptions = {
